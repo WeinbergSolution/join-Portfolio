@@ -239,7 +239,7 @@ export class TaskFormComponent implements OnChanges {
 
                 this.created.emit();
                 this.clearForm();
-                this.toast.show('Task added to board', '/assets/icons/nav-board.svg');
+                this.toast.show('Task added to board', 'assets/icons/nav-board.svg');
             }
         } catch (e) {
             console.error('Failed to save task', e);
