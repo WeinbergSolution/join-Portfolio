@@ -1,4 +1,5 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { AuthService } from '@core/auth/auth.service';
 import { SupabaseService } from '@core/supabase/supabase.service';
 import { Contact } from '@features/contacts/contacts.service';
 
@@ -89,15 +90,28 @@ interface TaskRow {
     providedIn: 'root'
 })
 export class TasksService {
+    private readonly auth = inject(AuthService);
+    private readonly userId = computed(() => this.auth.user()?.id);
     private readonly supabase = inject(SupabaseService);
 
     readonly tasks = signal<Task[]>([]);
 
     constructor() {
-        this.getTasks();
+        effect(() => {
+            const userId = this.userId();
+            this.tasks.set([]);
+            if (userId) {
+                void this.getTasks().catch(console.error);
+            }
+        });
     }
 
     async getTasks(): Promise<void> {
+        const userId = this.userId();
+        if (!userId) {
+            return;
+        }
+
         const { data, error } = await this.supabase.client.from('tasks').select(`
                 id,
                 title,
@@ -136,7 +150,9 @@ export class TasksService {
             throw error;
         }
 
-        this.tasks.set((data ?? []).map((task) => this.mapTask(task as unknown as TaskRow)));
+        if (this.userId() === userId) {
+            this.tasks.set((data ?? []).map((task) => this.mapTask(task as unknown as TaskRow)));
+        }
     }
 
     async getTaskByID(id: number): Promise<Task | undefined> {

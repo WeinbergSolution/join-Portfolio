@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { isAuthError } from '@supabase/supabase-js';
 import { AuthService } from '@core/auth/auth.service';
 import { CardDirective } from '@shared/directives/card.directive';
 import { controlErrorMessage } from '@shared/forms/control-error-message';
@@ -43,7 +44,7 @@ export class RegisterComponent {
             email: ['', [Validators.required, Validators.email]],
             password: ['', [Validators.required, Validators.minLength(6)]],
             confirmPassword: ['', Validators.required],
-            acceptTos: ['', Validators.required]
+            acceptTos: [false, Validators.requiredTrue]
         },
         { validators: passwordMatchValidator() }
     );
@@ -94,10 +95,7 @@ export class RegisterComponent {
     async onSubmit(): Promise<void> {
         this.registerForm.markAllAsTouched();
 
-        console.log(this.registerForm.getRawValue());
-        console.log(this.acceptTosError);
-
-        if (this.registerForm.invalid) {
+        if (this.registerForm.invalid || this.loading()) {
             return;
         }
 
@@ -106,11 +104,23 @@ export class RegisterComponent {
 
         try {
             const { name, email, password } = this.registerForm.getRawValue();
-            await this.auth.signUp(email!, password!, name!);
-            this.toast.show('You Signed Up successfully');
-            await this.router.navigateByUrl('/summary');
-        } catch {
-            this.error.set('Registration failed.');
+            const session = await this.auth.signUp(email!.trim(), password!, name!.trim());
+            if (session) {
+                this.toast.show('You signed up successfully.');
+                await this.router.navigateByUrl('/summary');
+            } else {
+                this.toast.show('Check your email to confirm your account.');
+                await this.router.navigateByUrl('/auth/sign-in');
+            }
+        } catch (error) {
+            const code = isAuthError(error) ? error.code : undefined;
+            const messages: Record<string, string> = {
+                email_address_not_authorized: 'The service cannot send a confirmation email to this address.',
+                over_email_send_rate_limit: 'Too many confirmation emails sent. Please try again later.',
+                user_already_exists: 'An account with this email already exists.',
+                weak_password: 'Please choose a stronger password.'
+            };
+            this.error.set((code && messages[code]) || 'Registration failed. Please try again.');
         } finally {
             this.loading.set(false);
         }

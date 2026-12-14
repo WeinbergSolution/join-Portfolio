@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
+import { isAuthError, type AuthError, type Session } from '@supabase/supabase-js';
 import { AuthService } from '@core/auth/auth.service';
 import { CardDirective } from '@shared/directives/card.directive';
 import { controlErrorMessage } from '@shared/forms/control-error-message';
@@ -46,28 +47,42 @@ export class LoginComponent {
             return;
         }
 
+        const { email, password } = this.logInForm.getRawValue();
+        await this.completeSignIn(() => this.auth.signIn(email!.trim(), password!), 'Login failed. Please try again.');
+    }
+
+    async continueAsGuest(): Promise<void> {
+        await this.completeSignIn(() => this.auth.signInAsGuest(), 'Guest login is unavailable. Please try again.');
+    }
+
+    private async completeSignIn(
+        signIn: () => Promise<{ data: { session: Session | null }; error: AuthError | null }>,
+        fallbackMessage: string
+    ): Promise<void> {
+        if (this.loading()) {
+            return;
+        }
+
         this.loading.set(true);
         this.error.set(null);
 
         try {
-            const { email, password } = this.logInForm.getRawValue();
-            const { error } = await this.auth.signIn(email!, password!);
-
-            if (error) {
+            const { data, error } = await signIn();
+            if (error || !data.session) {
                 throw error;
             }
 
             await this.router.navigateByUrl('/summary');
-        } catch {
-            this.error.set('Login failed.');
+        } catch (error) {
+            const code = isAuthError(error) ? error.code : undefined;
+            const messages: Record<string, string> = {
+                invalid_credentials: 'Please check your email and password.',
+                email_not_confirmed: 'Please confirm your email before logging in.'
+            };
+            this.error.set((code && messages[code]) || fallbackMessage);
         } finally {
             this.loading.set(false);
         }
-    }
-
-    continueAsGuest(): void {
-        this.auth.signIn('guest@guest.test', 'guest@guest.test');
-        this.router.navigateByUrl('/summary');
     }
 
     togglePassword(): void {

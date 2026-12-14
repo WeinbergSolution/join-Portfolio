@@ -52,7 +52,7 @@
                 class="login__error"
                 role="alert"
             >
-                Login Failed! Please check your Password or Email.
+                {{ error() }}
             </p>
         }
 
@@ -68,6 +68,7 @@
             <ui-button
                 [type]="'button'"
                 [variant]="'outlined'"
+                [disabled]="loading()"
                 (click)="continueAsGuest()"
             >
                 Guest Log in

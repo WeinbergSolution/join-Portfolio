@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { SupabaseService } from '@core/supabase/supabase.service';
-import { Contact } from '@features/contacts/contacts.service';
+import type { Contact } from '@features/contacts/contacts.service';
 import { type Session, type User, type AuthError, type AuthTokenResponsePassword } from '@supabase/supabase-js';
 
 @Injectable({ providedIn: 'root' })
@@ -18,15 +18,11 @@ export class AuthService {
     readonly displayName = computed<string>(() => {
         const user = this.user();
 
-        if (!user) {
+        if (!user || user.is_anonymous) {
             return 'Guest';
         }
 
-        const metaName = user.user_metadata?.['name'];
-
-        if (metaName) {
-            return metaName;
-        }
+        return user.user_metadata['name'] || user.email || 'User';
     });
 
     constructor() {
@@ -44,14 +40,22 @@ export class AuthService {
         return this.supabase.auth.signInWithPassword({ email, password });
     }
 
-    async signUp(email: string, password: string, name: string): Promise<void> {
-        const { error } = await this.supabase.auth.signUp({
+    signInAsGuest() {
+        return this.supabase.auth.signInAnonymously();
+    }
+
+    async signUp(email: string, password: string, name: string): Promise<Session | null> {
+        const { data, error } = await this.supabase.auth.signUp({
             email,
             password,
-            options: { data: { name } }
+            options: { data: { name }, emailRedirectTo: document.baseURI }
         });
 
-        if (error) throw error;
+        if (error) {
+            throw error;
+        }
+
+        return data.session;
     }
 
     async signOut(): Promise<{ error: AuthError | null }> {
@@ -67,7 +71,7 @@ export class AuthService {
 
         let contact: Contact;
 
-        if (!user) {
+        if (!user || user.is_anonymous) {
             contact = {
                 name: 'Guest',
                 mail: '',
@@ -78,7 +82,7 @@ export class AuthService {
         contact = {
             name: this.displayName(),
             mail: String(user.email),
-            phone: String(user.user_metadata['phone'])
+            phone: user.user_metadata['phone'] ?? ''
         };
 
         return contact;

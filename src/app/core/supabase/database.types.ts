@@ -31,18 +31,21 @@ export type Database = {
       }
       contacts: {
         Row: {
+          created_by: string
           id: number
           mail: string | null
           name: string | null
           phone: string | null
         }
         Insert: {
+          created_by?: string
           id?: number
           mail?: string | null
           name?: string | null
           phone?: string | null
         }
         Update: {
+          created_by?: string
           id?: number
           mail?: string | null
           name?: string | null
@@ -142,7 +145,7 @@ export type Database = {
       tasks: {
         Row: {
           category: number
-          created_by: string | null
+          created_by: string
           description: string
           due_date: string | null
           id: number
@@ -152,7 +155,7 @@ export type Database = {
         }
         Insert: {
           category: number
-          created_by?: string | null
+          created_by?: string
           description?: string
           due_date?: string | null
           id?: number
@@ -162,7 +165,7 @@ export type Database = {
         }
         Update: {
           category?: number
-          created_by?: string | null
+          created_by?: string
           description?: string
           due_date?: string | null
           id?: number

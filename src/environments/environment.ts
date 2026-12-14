@@ -1,4 +1,4 @@
 export const environment = {
-    supabaseUrl: 'https://vxkbuwifpvprndyumcgk.supabase.co',
-    supabaseKey: 'sb_publishable_7mJsUE28R5LFrgnZk54c7A_HuhcHg3l',
+    supabaseUrl: 'https://pniuqjrvbhjshxeklnsa.supabase.co',
+    supabaseKey: 'sb_publishable_WWB5snXWGcpCnIFhlGor5Q_4AcGC1C4',
 };

@@ -1,5 +1,6 @@
-import { inject, Injectable, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { Subject } from 'rxjs';
+import { AuthService } from '@core/auth/auth.service';
 import { SupabaseService } from '@core/supabase/supabase.service';
 
 export interface Contact {
@@ -11,13 +12,21 @@ export interface Contact {
 
 @Injectable({ providedIn: 'root' })
 export class ContactsService {
+    private readonly auth = inject(AuthService);
+    private readonly userId = computed(() => this.auth.user()?.id);
     supabase = inject(SupabaseService);
     contacts = signal<Contact[]>([]);
 
     formOpenRequests$ = new Subject<Contact | undefined>();
 
     constructor() {
-        this.getContacts();
+        effect(() => {
+            const userId = this.userId();
+            this.contacts.set([]);
+            if (userId) {
+                void this.getContacts().catch(console.error);
+            }
+        });
     }
 
     requestFormOpen(contact?: Contact): void {
@@ -25,6 +34,11 @@ export class ContactsService {
     }
 
     async getContacts(): Promise<void> {
+        const userId = this.userId();
+        if (!userId) {
+            return;
+        }
+
         const rows = await this.supabase.select('contacts');
         const contacts: Contact[] = (rows ?? []).map((row) => ({
             id: row.id,
@@ -33,7 +47,7 @@ export class ContactsService {
             phone: row.phone ?? ''
         }));
 
-        if (!contacts) {
+        if (this.userId() !== userId) {
             return;
         }
 
